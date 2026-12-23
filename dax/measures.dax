@@ -1,1 +1,121 @@
+// All measures in the report. They are stored in the table "_Measures".
+// Lines that start with // explain each one in simple words.
 
+
+// ===== BASICS =====
+
+// How many units customers wanted.
+Total Demand = SUM ( Inventory[demand] )
+
+// How many units were in stock for those orders.
+Total Availability = SUM ( Inventory[availability] )
+
+// Count the days that had at least one order. Each day counts once.
+Active Days = DISTINCTCOUNT ( Inventory[order_date] )
+
+// Units wanted, shared over the days that had orders. DIVIDE is a safe / : it gives blank instead of an error when we divide by zero.
+Avg Demand per Active Day = DIVIDE ( [Total Demand], [Active Days] )
+
+// Units in stock, shared over the days that had orders.
+Avg Availability per Active Day = DIVIDE ( [Total Availability], [Active Days] )
+
+
+// ===== SHORTAGE =====
+
+// Units customers wanted but we did not have. Each order is checked by itself, so extra lamps can't hide missing monitors.
+Units Short = SUM ( Inventory[units_short] )
+
+// Out of every 100 units wanted, how many could we deliver?
+Fill Rate = DIVIDE ( [Total Demand] - [Units Short], [Total Demand] )
+
+// How many orders, out of all orders, missed at least one unit?
+Orders with Shortage % =
+    DIVIDE (
+        CALCULATE ( COUNTROWS ( Inventory ), Inventory[units_short] > 0 ),
+        COUNTROWS ( Inventory )
+    )
+
+
+// ===== MONEY =====
+
+// Go row by row: missing units x price. Then add everything up. RELATED fetches the price from the product table.
+Missed Sales Value = SUMX ( Inventory, Inventory[units_short] * RELATED ( Products[Unit Price] ) )
+
+// Missed sales, shared over the days that had orders.
+Avg Missed Sales per Active Day = DIVIDE ( [Missed Sales Value], [Active Days] )
+
+// Units we had but nobody ordered x price. This is money sitting on the shelf. It is not profit.
+Surplus Stock Value = SUMX ( Inventory, Inventory[units_surplus] * RELATED ( Products[Unit Price] ) )
+
+
+// ===== LAST 90 DAYS =====
+
+// Find the newest date in the data, then only count demand from the 90 days up to it.
+Demand Last 90 Days =
+    VAR NewestDate = CALCULATE ( MAX ( Inventory[order_date] ), REMOVEFILTERS () )
+    RETURN
+        CALCULATE (
+            [Total Demand],
+            REMOVEFILTERS ( 'Calendar' ),
+            'Calendar'[Date] > NewestDate - 90 && 'Calendar'[Date] <= NewestDate
+        )
+
+// Same idea, but for missing units.
+Units Short Last 90 Days =
+    VAR NewestDate = CALCULATE ( MAX ( Inventory[order_date] ), REMOVEFILTERS () )
+    RETURN
+        CALCULATE (
+            [Units Short],
+            REMOVEFILTERS ( 'Calendar' ),
+            'Calendar'[Date] > NewestDate - 90 && 'Calendar'[Date] <= NewestDate
+        )
+
+// Same idea, but for missed sales.
+Missed Sales Last 90 Days =
+    VAR NewestDate = CALCULATE ( MAX ( Inventory[order_date] ), REMOVEFILTERS () )
+    RETURN
+        CALCULATE (
+            [Missed Sales Value],
+            REMOVEFILTERS ( 'Calendar' ),
+            'Calendar'[Date] > NewestDate - 90 && 'Calendar'[Date] <= NewestDate
+        )
+
+// The fill rate, but only for the last 90 days.
+Fill Rate Last 90 Days =
+    DIVIDE (
+        [Demand Last 90 Days] - [Units Short Last 90 Days],
+        [Demand Last 90 Days]
+    )
+
+// Like a traffic light. Below 75% is High, below 90% is Medium, the rest is Low. The two limits are my own choice.
+Restock Priority =
+    VAR FillRate = [Fill Rate Last 90 Days]
+    RETURN
+        SWITCH (
+            TRUE (),
+            ISBLANK ( FillRate ), BLANK (),
+            FillRate < 0.75, "High",
+            FillRate < 0.90, "Medium",
+            "Low"
+        )
+
+// Check every product and count the ones marked High. The + 0 shows 0 instead of an empty card.
+High Priority Products =
+    COUNTROWS (
+        FILTER ( VALUES ( Products[Product] ), [Restock Priority] = "High" )
+    ) + 0
+
+
+// ===== DATA QUALITY =====
+
+// Rows in the file before cleaning.
+Raw Rows = CALCULATE ( SUM ( 'Quality Summary'[Rows] ), 'Quality Summary'[Check] = "Raw rows" )
+
+// Rows we did not use.
+Rows Removed = CALCULATE ( SUM ( 'Quality Summary'[Rows] ), 'Quality Summary'[Action] = "Removed" )
+
+// Rows used in the report.
+Clean Rows = CALCULATE ( SUM ( 'Quality Summary'[Rows] ), 'Quality Summary'[Check] = "Clean rows" )
+
+// Raw minus removed must equal clean. If not, a row got lost.
+Row Check = IF ( [Raw Rows] - [Rows Removed] = [Clean Rows], "OK", "Check" )
