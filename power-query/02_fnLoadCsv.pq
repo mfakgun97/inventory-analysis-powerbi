@@ -1,5 +1,3 @@
-// CUSTOM FUNCTION: open one CSV file and use the first row as column names.
-// All columns stay text here. Types are set later, on purpose.
 (FileName as text) as table =>
 let
     Source = Csv.Document(
