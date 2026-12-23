@@ -1,0 +1,21 @@
+product_id,product_name,category,unit_price
+1,Wireless Keyboard,Accessories,34.95
+2, Ergonomic Mouse,Accessories,29.95
+3,Laptop Stand,Accessories,39.50
+4,USB-C Docking Station,Accessories,149.00
+5,Webcam HD,Video,69.00
+6,Noise-Cancelling Headset,Audio,119.00
+7,Desk Speaker,Audio,54.95
+8,Conference Microphone,Audio,89.00
+9,24-inch Monitor  ,Screens,179.00
+10,27-inch Monitor,Screens,289.00
+11,Portable Monitor,Screens,199.00
+12,Monitor Arm,Furniture,79.00
+13,Desk Lamp,Furniture,32.50
+14,Sit-Stand Desk,Furniture,419.00
+15, Office Chair ,Furniture,249.00
+16,Footrest,Furniture,27.95
+17,Phone Charger,Power,19.95
+18,Power Bank,Power,44.95
+19,Extension Cable,Power,14.95
+20,Video Light,Video,49.00
